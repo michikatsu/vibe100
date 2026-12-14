@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>バイブコーディング100日チャレンジ</title>
+<meta name="description" content="毎日1つ、AIと一緒に小さなWebアプリを作る100日間の記録。Day 1〜100の作品一覧。">
+<meta property="og:title" content="バイブコーディング100日チャレンジ">
+<meta property="og:description" content="毎日1つ、AIと一緒に小さなWebアプリを作る100日間の記録。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michikatsu.github.io/vibe100/">
+<meta property="og:image" content="https://michikatsu.github.io/vibe100/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --text: #1f2937;
+    --sub: #6b7280;
+    --line: #e5e7eb;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px 48px; }
+  header { text-align: center; padding: 40px 0 24px; }
+  header h1 { margin: 0 0 8px; font-size: 1.5rem; line-height: 1.3; }
+  header p { margin: 0; color: var(--sub); font-size: .95rem; }
+
+  .progress { margin: 20px auto 0; max-width: 420px; }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .progress small { display: block; margin-top: 6px; color: var(--sub); font-size: .8rem; }
+
+  .tools { display: flex; gap: 8px; margin: 20px 0 16px; }
+  .tools input {
+    flex: 1; min-width: 0; height: 44px; padding: 0 14px;
+    border: 1px solid var(--line); border-radius: 12px; font-size: 16px; background: var(--card);
+  }
+  .tools input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (min-width: 600px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 840px) { .grid { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+
+  .card {
+    display: flex; flex-direction: column; gap: 4px; min-height: 112px; padding: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s;
+  }
+  a.card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+  .day { font-size: .75rem; font-weight: 700; color: var(--accent); letter-spacing: .05em; }
+  .title { font-size: .95rem; font-weight: 700; line-height: 1.35; }
+  .desc { font-size: .78rem; color: var(--sub); }
+  .tag { margin-top: auto; align-self: flex-start; font-size: .7rem; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+  .card.soon { background: transparent; border-style: dashed; }
+  .card.soon .title { color: #9ca3af; font-weight: 500; }
+  .card.soon .day { color: #9ca3af; }
+
+  .empty { text-align: center; color: var(--sub); padding: 32px 0; display: none; }
+  footer { text-align: center; color: var(--sub); font-size: .8rem; padding-top: 32px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>バイブコーディング<br>100日チャレンジ</h1>
+    <p>毎日1つ、AIと小さなアプリを作る100日間</p>
+    <div class="progress">
+      <div class="bar"><span id="barFill"></span></div>
+      <small id="progressText"></small>
+    </div>
+  </header>
+
+  <div class="tools">
+    <input id="search" type="search" placeholder="Day番号・タイトルで検索" aria-label="検索">
+  </div>
+
+  <main>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty">該当するアプリがありません</p>
+  </main>
+
+  <footer>#バイブコーディング100日チャレンジ</footer>
+</div>
+
+<script>
+// 公開済みアプリはここに追加（day: 番号, title, desc, tags）
+const APPS = [
+  { day: 1, title: "冷蔵庫の残り物レシピ提案", desc: "食材を選ぶだけで作れる料理がわかる", tags: ["料理"] },
+];
+
+const TOTAL = 100;
+const pad = n => String(n).padStart(3, "0");
+const done = new Map(APPS.map(a => [a.day, a]));
+
+function render(q = "") {
+  const grid = document.getElementById("grid");
+  grid.textContent = "";
+  const query = q.trim().toLowerCase();
+  let count = 0;
+
+  for (let d = 1; d <= TOTAL; d++) {
+    const app = done.get(d);
+    const hay = (`day${pad(d)} ${d} ` + (app ? app.title + " " + app.desc + " " + (app.tags || []).join(" ") : "")).toLowerCase();
+    if (query && !hay.includes(query)) continue;
+    count++;
+
+    const el = document.createElement(app ? "a" : "div");
+    el.className = "card" + (app ? "" : " soon");
+    if (app) el.href = `day${pad(d)}/index.html`;
+
+    const day = document.createElement("span");
+    day.className = "day"; day.textContent = "DAY " + pad(d);
+    const title = document.createElement("span");
+    title.className = "title"; title.textContent = app ? app.title : "Coming soon";
+    el.append(day, title);
+
+    if (app) {
+      const desc = document.createElement("span");
+      desc.className = "desc"; desc.textContent = app.desc;
+      el.append(desc);
+      if (app.tags && app.tags[0]) {
+        const tag = document.createElement("span");
+        tag.className = "tag"; tag.textContent = app.tags[0];
+        el.append(tag);
+      }
+    }
+    grid.append(el);
+  }
+  document.getElementById("empty").style.display = count ? "none" : "block";
+}
+
+document.getElementById("barFill").style.width = (APPS.length / TOTAL * 100) + "%";
+document.getElementById("progressText").textContent = `${APPS.length} / ${TOTAL} 日 完了`;
+document.getElementById("search").addEventListener("input", e => render(e.target.value));
+render();
+</script>
+</body>
+</html>
