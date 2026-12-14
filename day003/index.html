@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 003｜Voice Touch 声で操作するレシピ＆記事リーダー</title>
+<meta name="description" content="手が汚れていても大丈夫。「下」「次のステップ」「タイマー」と話しかけるだけで、レシピや長文記事を操作できるハンズフリーリーダー。">
+<meta property="og:title" content="Day 003｜Voice Touch 声で操作するレシピ＆記事リーダー">
+<meta property="og:description" content="「下」「次のステップ」「タイマー」と話しかけるだけで操作できるハンズフリーリーダー。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michikatsu.github.io/vibe100/day003/">
+<meta property="og:image" content="https://michikatsu.github.io/vibe100/day003/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb; --accent:#4f46e5; --soft:#eef2ff; --ok:#059669; --warn:#b45309; --rec:#dc2626; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.7;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px 48px; }
+  .back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-size:.9rem; }
+  h1 { margin:0 0 4px; font-size:1.35rem; line-height:1.3; }
+  .lead { margin:0 0 12px; color:var(--sub); font-size:.9rem; }
+  button { font:inherit; cursor:pointer; }
+  .btn { min-height:44px; padding:0 16px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:700; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); font-weight:400; }
+  button:focus-visible, input:focus, textarea:focus { outline:2px solid var(--accent); outline-offset:1px; }
+
+  .notice { background:#fffbeb; border:1px solid #fcd34d; color:var(--warn); border-radius:12px; padding:10px 14px; font-size:.88rem; margin-bottom:12px; }
+
+  /* 画面上部に固定する操作バー */
+  .bar { position:sticky; top:0; z-index:10; background:rgba(246,248,251,.96); backdrop-filter:blur(6px);
+    padding:8px 0 10px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .bar-row { display:flex; gap:8px; align-items:center; }
+  .mic { flex:0 0 auto; }
+  .mic.on { background:var(--rec); }
+  .mic.on::before { content:"● "; animation:blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity:.3; } }
+  .heard { flex:1; min-width:0; min-height:44px; padding:6px 12px; background:#fff; border:1px solid var(--line); border-radius:12px; font-size:.88rem; display:flex; flex-direction:column; justify-content:center; overflow:hidden; }
+  .heard .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .heard .c { font-size:.75rem; color:var(--ok); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .timer { margin-top:8px; display:flex; align-items:center; gap:8px; }
+  .time { font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; min-width:5.2ch; }
+  .time.run { color:var(--accent); }
+  .time.done { color:var(--rec); animation:blink 1s infinite; }
+  .chipbtn { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:99px; background:#fff; color:var(--text); font-size:.85rem; }
+  .chipbtn[aria-pressed="true"] { border-color:var(--accent); background:var(--soft); color:var(--accent); font-weight:700; }
+
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tabs .chipbtn { flex:1; min-height:44px; border-radius:12px; font-size:.95rem; }
+
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 8px; font-size:1.1rem; }
+  h3 { margin:16px 0 6px; font-size:1rem; }
+  ul.ing { margin:0; padding-left:1.3em; }
+  .tip { background:var(--soft); border-radius:12px; padding:10px 14px; font-size:.9rem; color:#3730a3; margin:12px 0; }
+
+  ol.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+  ol.steps li { counter-increment:s; position:relative; padding:14px 14px 14px 52px; margin-bottom:10px; border:1px solid var(--line); border-radius:14px; background:#fff; opacity:.55; transition:opacity .2s, border-color .2s; }
+  ol.steps li::before { content:counter(s); position:absolute; left:12px; top:14px; width:28px; height:28px; border-radius:50%; background:var(--line); color:var(--sub); font-weight:700; text-align:center; line-height:28px; }
+  ol.steps li.now { opacity:1; border-color:var(--accent); box-shadow:0 0 0 3px var(--soft); font-size:1.08rem; }
+  ol.steps li.now::before { background:var(--accent); color:#fff; }
+  ol.steps li.done { opacity:.8; }
+  ol.steps li.done::before { content:"✓"; background:var(--ok); color:#fff; }
+  .next { width:100%; min-height:56px; font-size:1.05rem; }
+
+  textarea { width:100%; min-height:140px; padding:12px; border:1px solid var(--line); border-radius:12px; font-size:16px; font-family:inherit; resize:vertical; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row > * { flex:1; }
+  .article { white-space:pre-wrap; word-break:break-word; font-size:1.05rem; line-height:1.95; }
+  .meta { color:var(--sub); font-size:.85rem; }
+
+  .mock { border:2px dashed var(--line); border-radius:16px; padding:14px; margin-top:24px; background:#fff; }
+  .mock h2 { font-size:.95rem; }
+  .mock .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:8px 0; }
+  .mock input { width:100%; height:44px; padding:0 12px; border:1px solid var(--line); border-radius:12px; font-size:16px; }
+
+  .share { display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:20px; border-radius:12px; background:#111; color:#fff; text-decoration:none; font-weight:700; }
+  footer { text-align:center; color:var(--sub); font-size:.78rem; margin-top:20px; }
+  [hidden] { display:none !important; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← 一覧に戻る</a>
+  <h1>Voice Touch<br><small style="font-size:.9rem;font-weight:400;color:var(--sub)">声で操作するレシピ＆記事リーダー</small></h1>
+  <p class="lead">マイクをオンにして「下」「次のステップ」「タイマー」と話しかけてください。</p>
+
+  <div class="notice" id="unsupported" hidden>
+    このブラウザは音声認識（Web Speech API）に対応していません。PC/Android の Chrome や iPhone の Safari などでお試しください。画面下の「模擬音声テスト」で同じ操作を体験できます。
+  </div>
+
+  <!-- 操作バー（スクロールしても画面上部に固定） -->
+  <div class="bar">
+    <div class="bar-row">
+      <button class="btn mic" id="mic" type="button" aria-pressed="false">音声認識開始</button>
+      <div class="heard" aria-live="polite">
+        <span class="t" id="heard">（待機中）</span>
+        <span class="c" id="cmd"></span>
+      </div>
+    </div>
+    <div class="timer">
+      <span class="time" id="time" role="timer">3:00</span>
+      <button class="chipbtn" id="timerToggle" type="button">開始</button>
+      <button class="chipbtn" id="timerReset" type="button">リセット</button>
+      <span id="presetBox" style="display:flex;gap:6px;margin-left:auto"></span>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="chipbtn" id="tabRecipe" type="button" role="tab">レシピ（サンプル）</button>
+    <button class="chipbtn" id="tabText" type="button" role="tab">自分の文章</button>
+  </div>
+
+  <!-- サンプル：レシピ -->
+  <section id="recipe">
+    <div class="panel">
+      <h2>ポリ袋で作る、手を汚さないハンバーグ</h2>
+      <p class="meta">調理時間 約20分 ／ 2人分 ／ 洗い物はフライパンだけ</p>
+      <h3>材料</h3>
+      <ul class="ing">
+        <li>合いびき肉 200g</li>
+        <li>玉ねぎ（みじん切り） 1/4個</li>
+        <li>パン粉 大さじ4</li>
+        <li>牛乳 大さじ3</li>
+        <li>卵 1個</li>
+        <li>塩 小さじ1/4、こしょう 少々</li>
+        <li>サラダ油 小さじ1</li>
+      </ul>
+      <div class="tip">💡 「次のステップ」「進む」と言うと手順が進みます。「タイマー」「3分」でタイマー開始・停止です。</div>
+    </div>
+
+    <ol class="steps" id="steps">
+      <li>丈夫なポリ袋に、パン粉と牛乳を入れて、袋の上から軽くもんでなじませます。</li>
+      <li>ひき肉、玉ねぎ、卵、塩、こしょうを袋に入れ、粘りが出るまで袋の外からしっかりもみます。袋の中で混ぜるので、手は汚れません。</li>
+      <li>袋の角をはさみで切り、2等分にしぼり出して、フライパンの上で小判形に整えます。（ここだけ手を使うので、ゴムべらでもOK）</li>
+      <li>フライパンに油を熱し、中火で片面を3分焼きます。焼き色がついたら裏返します。この手順で「タイマー」と言うと計れます。</li>
+      <li>裏返したら蓋をして、弱火で3分蒸し焼きにします。</li>
+      <li>竹串を刺して透明な肉汁が出れば完成です。お皿に盛りつけて、お好みでソースをかけてください。</li>
+    </ol>
+    <button class="btn next" id="nextStepBtn" type="button">次のステップへ</button>
+
+    <div class="panel" style="margin-top:16px">
+      <h3 style="margin-top:0">コツ</h3>
+      <p>ポリ袋は厚めのもの（食品用の0.02mm以上）を選ぶと破れにくくなります。肉だねは冷蔵庫で10分ほど休ませると、焼いたときに崩れにくく、ふっくら仕上がります。</p>
+      <p>ソースは、焼いたあとのフライパンにケチャップとウスターソースを大さじ1ずつ加えて、ひと煮立ちさせるだけでも十分おいしくなります。付け合わせは、レンジで温めたブロッコリーやにんじんがおすすめです。</p>
+      <p>余ったタネは、小さく丸めてミニハンバーグにして冷凍できます。お弁当にも便利です。使うときは凍ったまま、蓋をして弱火で8分ほど焼いてください。</p>
+      <p>「上」「戻る」と言うと上へスクロール、「一番上」「トップ」と言うとページの先頭に戻れます。</p>
+    </div>
+  </section>
+
+  <!-- 自分の文章 -->
+  <section id="text" hidden>
+    <div class="panel">
+      <h2>長文を貼り付け</h2>
+      <p class="meta">記事やレシピ、メモを貼って「読み込む」を押し、声でスクロールしながら読めます。</p>
+      <textarea id="input" placeholder="ここに文章を貼り付けてください"></textarea>
+      <div class="row">
+        <button class="btn" id="load" type="button">読み込む</button>
+        <button class="btn ghost" id="clearText" type="button">クリア</button>
+      </div>
+    </div>
+    <div class="panel" id="articlePanel" hidden>
+      <div class="article" id="article"></div>
+    </div>
+  </section>
+
+  <!-- 模擬音声テスト -->
+  <section class="mock" aria-label="模擬音声テスト">
+    <h2>🎤 模擬音声テスト（マイクなしで試せます）</h2>
+    <div class="grid">
+      <button class="btn ghost" data-say="下" type="button">「下」</button>
+      <button class="btn ghost" data-say="上" type="button">「上」</button>
+      <button class="btn ghost" data-say="一番上" type="button">「一番上」</button>
+      <button class="btn ghost" data-say="次のステップ" type="button">「次のステップ」</button>
+      <button class="btn ghost" data-say="タイマー" type="button">「タイマー」</button>
+      <button class="btn ghost" data-say="3分" type="button">「3分」</button>
+    </div>
+    <form id="mockForm" style="display:flex;gap:8px">
+      <input id="mockInput" type="text" placeholder="話した内容を入力（例：進む）" aria-label="模擬音声入力">
+      <button class="btn" type="submit">送信</button>
+    </form>
+  </section>
+
+  <a class="share" id="share" href="#" target="_blank" rel="noopener">Xでシェアする</a>
+  <footer>#バイブコーディング100日チャレンジ Day 3</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const K_MODE = "day003:mode", K_STEP = "day003:step", K_TEXT = "day003:text";
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+/* ============ 音声コマンド ============ */
+// 優先順に判定（「次のステップ」は「次」より先、「一番上」は「上」より先）
+const COMMANDS = [
+  { id:"top",    label:"一番上へ",         words:["一番上","いちばん上","いちばんうえ","トップ","とっぷ","最初","先頭"], run:() => window.scrollTo({ top:0, behavior:"smooth" }) },
+  { id:"step",   label:"次のステップへ",   words:["次のステップ","つぎのステップ","次のすてっぷ","進む","すすむ","進んで","ステップ"], run:() => $("nextStepBtn").click() },
+  { id:"timer",  label:"タイマー開始/停止", words:["タイマー","たいまー","3分","三分","さんぷん","3ふん"], run:phrase => timerCommand(phrase) },
+  { id:"up",     label:"上へスクロール",    words:["戻る","もどる","戻って","上","うえ"], run:() => window.scrollBy({ top:-300, behavior:"smooth" }) },
+  { id:"down",   label:"下へスクロール",    words:["スクロール","すくろーる","下","次","つぎ"], run:() => window.scrollBy({ top:300, behavior:"smooth" }) }
+];
+
+function matchCommand(text) {
+  const t = text.replace(/[\s、。,.！!？?]/g, "");
+  if (!t) return null;
+  return COMMANDS.find(c => c.words.some(w => t.includes(w))) || null;
+}
+
+function runCommand(text) {
+  const c = matchCommand(text);
+  $("cmd").textContent = c ? "▶ " + c.label : "（該当コマンドなし）";
+  if (c) c.run(text);
+  return c;
+}
+
+/* ============ 音声認識 ============ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+
+function setMic(on) {
+  listening = on;
+  const b = $("mic");
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", String(on));
+  b.textContent = on ? "音声認識停止" : "音声認識開始";
+  if (!on) $("heard").textContent = "（待機中）";
+}
+
+function initRecognition() {
+  rec = new SR();
+  rec.lang = "ja-JP";
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], txt = r[0].transcript;
+      if (r.isFinal) { $("heard").textContent = txt; runCommand(txt); }
+      else interim += txt;
+    }
+    if (interim) $("heard").textContent = interim + "…";
+  };
+  rec.onerror = e => {
+    if (e.error === "no-speech" || e.error === "aborted") return;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      setMic(false); $("heard").textContent = "マイクの使用が許可されていません（ブラウザの設定を確認してください）";
+    } else {
+      $("heard").textContent = "音声認識エラー: " + e.error;
+    }
+  };
+  // 一定時間で自動終了するため、オン中は再開する
+  rec.onend = () => { if (listening) setTimeout(() => { try { rec.start(); } catch (e) {} }, 300); };
+}
+
+$("mic").addEventListener("click", () => {
+  if (!SR) { $("heard").textContent = "非対応ブラウザです。下の模擬音声テストをお使いください"; return; }
+  if (listening) { setMic(false); try { rec.stop(); } catch (e) {} return; }
+  if (!rec) initRecognition();
+  try { rec.start(); setMic(true); $("heard").textContent = "聞いています…"; }
+  catch (e) { $("heard").textContent = "開始できませんでした。もう一度お試しください"; }
+});
+
+if (!SR) $("unsupported").hidden = false;
+
+/* ============ レシピ手順 ============ */
+const stepEls = Array.from($("steps").children);
+let step = Math.min(Math.max(parseInt(store.get(K_STEP, "0"), 10) || 0, 0), stepEls.length); // length = 完了
+
+function renderSteps(scroll) {
+  stepEls.forEach((li, i) => { li.classList.toggle("now", i === step); li.classList.toggle("done", i < step); });
+  $("nextStepBtn").textContent = step >= stepEls.length ? "完成！最初からやり直す" : "次のステップへ";
+  store.set(K_STEP, String(step));
+  if (scroll) {
+    const target = stepEls[Math.min(step, stepEls.length - 1)];
+    target.scrollIntoView({ behavior:"smooth", block:"center" });
+  }
+}
+$("nextStepBtn").addEventListener("click", () => {
+  step = step >= stepEls.length ? 0 : step + 1;
+  renderSteps(true);
+});
+
+/* ============ タイマー ============ */
+const PRESETS = [60, 180, 300];
+let duration = 180, remain = 180, tid = null, endAt = 0;
+const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+function renderTimer(state) {
+  const t = $("time");
+  t.textContent = fmt(remain);
+  t.className = "time" + (state === "run" ? " run" : state === "done" ? " done" : "");
+  $("timerToggle").textContent = tid ? "停止" : "開始";
+  Array.from($("presetBox").children).forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.sec) === duration)));
+}
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35, 0.7].forEach(d => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.2; o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.25);
+    });
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+}
+function timerStop() { clearInterval(tid); tid = null; }
+function timerStart() {
+  if (remain <= 0) remain = duration;
+  endAt = Date.now() + remain * 1000;
+  tid = setInterval(() => {
+    remain = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    if (remain <= 0) { timerStop(); renderTimer("done"); beep(); $("cmd").textContent = "⏰ 時間です！"; return; }
+    renderTimer("run");
+  }, 250);
+  renderTimer("run");
+}
+function timerToggle() { if (tid) { timerStop(); renderTimer(); } else timerStart(); }
+function setDuration(sec) { duration = sec; if (!tid) remain = sec; renderTimer(); }
+function timerCommand(phrase) {
+  // 「3分」は3分にセットして開始（動作中なら停止）。「タイマー」は現在の設定で開始/停止
+  if (!tid && /3分|三分|さんぷん|3ふん/.test(phrase)) setDuration(180);
+  timerToggle();
+}
+PRESETS.forEach(s => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chipbtn"; b.dataset.sec = s; b.textContent = s / 60 + "分";
+  b.onclick = () => { timerStop(); remain = s; duration = s; renderTimer(); };
+  $("presetBox").append(b);
+});
+$("timerToggle").addEventListener("click", timerToggle);
+$("timerReset").addEventListener("click", () => { timerStop(); remain = duration; renderTimer(); });
+
+/* ============ モード切替・自分の文章 ============ */
+function setMode(m) {
+  $("recipe").hidden = m !== "recipe";
+  $("text").hidden = m !== "text";
+  $("tabRecipe").setAttribute("aria-pressed", String(m === "recipe"));
+  $("tabText").setAttribute("aria-pressed", String(m === "text"));
+  store.set(K_MODE, m);
+  window.scrollTo({ top:0 });
+}
+$("tabRecipe").onclick = () => setMode("recipe");
+$("tabText").onclick = () => setMode("text");
+
+function showArticle(txt) {
+  $("article").textContent = txt;
+  $("articlePanel").hidden = !txt.trim();
+}
+$("load").addEventListener("click", () => {
+  const v = $("input").value;
+  store.set(K_TEXT, v); showArticle(v);
+  if (v.trim()) $("articlePanel").scrollIntoView({ behavior:"smooth", block:"start" });
+});
+$("clearText").addEventListener("click", () => { $("input").value = ""; store.set(K_TEXT, ""); showArticle(""); });
+
+/* ============ 模擬音声 ============ */
+document.querySelectorAll("[data-say]").forEach(b => b.addEventListener("click", () => {
+  $("heard").textContent = b.dataset.say; runCommand(b.dataset.say);
+}));
+$("mockForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("mockInput").value; if (!v.trim()) return;
+  $("heard").textContent = v; runCommand(v); $("mockInput").value = "";
+});
+
+/* ============ Xシェア ============ */
+$("share").href = "https://twitter.com/intent/tweet?text=" +
+  encodeURIComponent("声だけでレシピや記事を操作できる「Voice Touch」を作りました！手が汚れていても「次のステップ」でOK #バイブコーディング100日チャレンジ Day3") +
+  "&url=" + encodeURIComponent(location.href);
+
+/* ============ 初期化 ============ */
+const savedText = store.get(K_TEXT, "");
+$("input").value = savedText; showArticle(savedText);
+renderSteps(false);
+renderTimer();
+setMode(store.get(K_MODE, "recipe") === "text" ? "text" : "recipe");
+</script>
+</body>
+</html>
