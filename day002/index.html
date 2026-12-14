@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 002｜割り勘・傾斜計算機</title>
+<meta name="description" content="合計金額と人数を入れるだけで割り勘を即計算。端数の切り上げ、飲んだ人・飲まない人などの傾斜配分にも対応。">
+<meta property="og:title" content="Day 002｜割り勘・傾斜計算機">
+<meta property="og:description" content="合計金額と人数を入れるだけ。端数切り上げ・傾斜配分に対応した割り勘計算機。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michikatsu.github.io/vibe100/day002/">
+<meta property="og:image" content="https://michikatsu.github.io/vibe100/day002/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb; --accent:#4f46e5; --soft:#eef2ff; --ok:#059669; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px 48px; }
+  .back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-size:.9rem; }
+  h1 { margin:0 0 4px; font-size:1.4rem; line-height:1.3; }
+  .lead { margin:0 0 20px; color:var(--sub); font-size:.9rem; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 10px; font-size:1rem; }
+  label.f { display:block; font-size:.8rem; color:var(--sub); margin-bottom:4px; }
+  input[type=number], input[type=text] { width:100%; height:44px; padding:0 12px; border:1px solid var(--line); border-radius:12px; font-size:16px; background:#fff; color:var(--text); }
+  input:focus, button:focus-visible, select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; }
+  button { font:inherit; cursor:pointer; }
+  .opt { flex:1; min-width:70px; min-height:44px; padding:0 8px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--text); }
+  .opt[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .toggle { display:flex; align-items:center; justify-content:space-between; min-height:44px; cursor:pointer; }
+  .toggle input { width:22px; height:22px; accent-color:var(--accent); }
+  .group { display:grid; grid-template-columns:1.4fr 1fr 1fr 44px; gap:8px; align-items:end; margin-bottom:10px; }
+  .group .del { height:44px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--sub); }
+  .btn { min-height:44px; padding:0 16px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:700; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); font-weight:400; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1; }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .pchip { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:99px; background:#fff; overflow:hidden; }
+  .pchip button { min-height:40px; padding:0 12px; border:0; background:transparent; color:var(--text); }
+  .pchip .x { padding:0 10px; color:var(--sub); border-left:1px solid var(--line); }
+  .result { text-align:center; }
+  .big { font-size:2.2rem; font-weight:800; color:var(--accent); line-height:1.2; margin:4px 0; }
+  .meta { color:var(--sub); font-size:.85rem; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:.92rem; }
+  th, td { padding:8px 4px; border-top:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--sub); font-weight:400; font-size:.78rem; }
+  .sum { display:flex; justify-content:space-between; padding:6px 0; font-size:.92rem; }
+  .sum b { font-weight:700; }
+  .surplus b { color:var(--ok); }
+  .error { color:#b91c1c; font-size:.85rem; text-align:center; }
+  .share { display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:8px; border-radius:12px; background:#111; color:#fff; text-decoration:none; font-weight:700; }
+  .toast { text-align:center; color:var(--ok); font-size:.85rem; min-height:1.4em; margin-top:6px; }
+  footer { text-align:center; color:var(--sub); font-size:.78rem; margin-top:20px; }
+  [hidden] { display:none !important; }
+  @media (max-width:420px) { .group { grid-template-columns:1fr 1fr 44px; } .group .gname { grid-column:1 / 3; } .group .del { grid-row:1; grid-column:3; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← 一覧に戻る</a>
+  <h1>割り勘・傾斜計算機</h1>
+  <p class="lead">合計と人数を入れるだけ。飲んだ人・飲まない人の傾斜配分にも対応。</p>
+
+  <section class="panel">
+    <div class="two">
+      <div>
+        <label class="f" for="total">合計金額（円）</label>
+        <input id="total" type="number" inputmode="numeric" min="0" step="1" placeholder="12000">
+      </div>
+      <div id="peopleBox">
+        <label class="f" for="people">人数</label>
+        <input id="people" type="number" inputmode="numeric" min="1" step="1" placeholder="5">
+      </div>
+    </div>
+
+    <h2 style="margin-top:16px">端数の切り上げ</h2>
+    <div class="seg" id="unitSeg"></div>
+  </section>
+
+  <section class="panel">
+    <label class="toggle"><span><b>傾斜モード</b><br><span class="meta">グループごとに倍率を変えて計算</span></span>
+      <input id="tilt" type="checkbox"></label>
+
+    <div id="tiltBox" hidden>
+      <h2 style="margin-top:12px">プリセット</h2>
+      <div class="presets" id="presets"></div>
+
+      <div id="groups"></div>
+      <div class="row">
+        <button class="btn ghost" id="addGroup" type="button">＋ グループを追加</button>
+      </div>
+
+      <h2 style="margin-top:16px">プリセットとして保存</h2>
+      <div class="row">
+        <input id="presetName" type="text" placeholder="名前（例：飲み会）" maxlength="12" style="flex:2">
+        <button class="btn ghost" id="savePreset" type="button">保存</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel result" id="resultPanel" aria-live="polite"></section>
+
+  <button class="btn" id="copy" type="button" style="width:100%">結果をコピー</button>
+  <div class="toast" id="toast"></div>
+  <a class="share" id="share" href="#" target="_blank" rel="noopener">Xでシェアする</a>
+  <footer>#バイブコーディング100日チャレンジ Day 2</footer>
+</div>
+
+<script>
+const KEY = "day002:state", PKEY = "day002:presets";
+const UNITS = [{v:1,l:"切り上げなし"},{v:100,l:"100円"},{v:500,l:"500円"},{v:1000,l:"1000円"}];
+const BUILTIN = [
+  { name:"多め・普通・少なめ", groups:[{name:"多め",count:1,rate:1.2},{name:"普通",count:2,rate:1.0},{name:"少なめ",count:1,rate:0.7}] },
+  { name:"飲んだ人・飲まない人", groups:[{name:"飲んだ人",count:3,rate:1.0},{name:"飲まない人",count:2,rate:0.7}] },
+  { name:"先輩・後輩", groups:[{name:"先輩",count:2,rate:1.3},{name:"後輩",count:3,rate:0.8}] }
+];
+
+let state = { total:"", people:"", unit:1, tilt:false,
+  groups:[{name:"多め",count:1,rate:1.2},{name:"普通",count:2,rate:1.0},{name:"少なめ",count:1,rate:0.7}] };
+let userPresets = [];
+let last = null; // 最新の計算結果（コピー・シェア用）
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s === "object") {
+      state.total = s.total ?? ""; state.people = s.people ?? "";
+      if (UNITS.some(u => u.v === s.unit)) state.unit = s.unit;
+      state.tilt = !!s.tilt;
+      if (Array.isArray(s.groups) && s.groups.length) state.groups = s.groups.map(cleanGroup);
+    }
+  } catch (e) {}
+  try {
+    const p = JSON.parse(localStorage.getItem(PKEY));
+    if (Array.isArray(p)) userPresets = p.filter(x => x && typeof x.name === "string" && Array.isArray(x.groups)).map(x => ({ name:x.name, groups:x.groups.map(cleanGroup) }));
+  } catch (e) {}
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function savePresets() { try { localStorage.setItem(PKEY, JSON.stringify(userPresets)); } catch (e) {} }
+function cleanGroup(g) {
+  return { name:String(g.name ?? "").slice(0, 12), count:Math.max(0, Math.floor(Number(g.count) || 0)), rate:Math.max(0, Number(g.rate) || 0) };
+}
+
+const $ = id => document.getElementById(id);
+const yen = n => n.toLocaleString("ja-JP") + "円";
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+// ---- 計算 ----
+function calc() {
+  const total = Math.floor(Number(state.total));
+  if (!state.total || !(total > 0)) return { empty:true };
+  const U = state.unit;
+  const up = x => Math.ceil(x / U - 1e-9) * U; // 浮動小数点誤差対策
+
+  if (!state.tilt) {
+    const n = Math.floor(Number(state.people));
+    if (!(n >= 1)) return { empty:true };
+    const pay = up(total / n);
+    return { total, people:n, rows:[{ name:"1人あたり", count:n, pay }], collected:pay * n, surplus:pay * n - total, unit:U, tilt:false };
+  }
+  const gs = state.groups.filter(g => g.count > 0 && g.rate > 0);
+  const people = gs.reduce((a, g) => a + g.count, 0);
+  const weight = gs.reduce((a, g) => a + g.count * g.rate, 0);
+  if (!gs.length || weight <= 0) return { empty:true };
+  const base = total / weight;
+  const rows = gs.map(g => ({ name:g.name || "グループ", count:g.count, rate:g.rate, pay:up(base * g.rate) }));
+  const collected = rows.reduce((a, r) => a + r.pay * r.count, 0);
+  return { total, people, rows, collected, surplus:collected - total, unit:U, tilt:true };
+}
+
+function buildText(r) {
+  const lines = ["【割り勘結果】", "合計：" + yen(r.total), "人数：" + r.people + "人"];
+  if (r.tilt) {
+    r.rows.forEach(x => lines.push(`${x.name}（${x.count}人・${x.rate}倍）：1人 ${yen(x.pay)}`));
+  } else {
+    lines.push("1人あたり：" + yen(r.rows[0].pay));
+  }
+  if (r.unit > 1) lines.push(`※${r.unit}円単位で切り上げ`);
+  if (r.surplus > 0) lines.push("余り：" + yen(r.surplus));
+  return lines.join("\n");
+}
+
+// ---- 描画 ----
+function renderUnits() {
+  const seg = $("unitSeg"); seg.textContent = "";
+  UNITS.forEach(u => {
+    const b = el("button", "opt", u.l); b.type = "button";
+    b.setAttribute("aria-pressed", String(state.unit === u.v));
+    b.onclick = () => { state.unit = u.v; renderUnits(); update(); };
+    seg.append(b);
+  });
+}
+
+function renderPresets() {
+  const box = $("presets"); box.textContent = "";
+  const apply = p => { state.groups = p.groups.map(g => ({ ...g })); renderGroups(); update(); };
+  BUILTIN.forEach(p => { const b = el("button", "opt", p.name); b.type = "button"; b.style.flex = "0 1 auto"; b.onclick = () => apply(p); box.append(b); });
+  userPresets.forEach((p, i) => {
+    const w = el("span", "pchip");
+    const b = el("button", null, p.name); b.type = "button"; b.onclick = () => apply(p);
+    const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", p.name + "を削除");
+    x.onclick = () => { userPresets.splice(i, 1); savePresets(); renderPresets(); };
+    w.append(b, x); box.append(w);
+  });
+}
+
+function renderGroups() {
+  const box = $("groups"); box.textContent = "";
+  state.groups.forEach((g, i) => {
+    const row = el("div", "group");
+    const mk = (cls, label, type, val, attrs, onin) => {
+      const d = el("div", cls); const l = el("label", "f", label);
+      const inp = document.createElement("input"); inp.type = type; inp.value = val;
+      Object.entries(attrs).forEach(([k, v]) => inp.setAttribute(k, v));
+      inp.addEventListener("input", () => { onin(inp.value); update(); });
+      l.append(); d.append(l, inp); return d;
+    };
+    row.append(
+      mk("gname", "グループ名", "text", g.name, { maxlength:12 }, v => { g.name = v; }),
+      mk("", "人数", "number", g.count, { inputmode:"numeric", min:0, step:1 }, v => { g.count = Math.max(0, Math.floor(Number(v) || 0)); }),
+      mk("", "倍率", "number", g.rate, { inputmode:"decimal", min:0, step:0.1 }, v => { g.rate = Math.max(0, Number(v) || 0); })
+    );
+    const del = el("button", "del", "×"); del.type = "button"; del.setAttribute("aria-label", "グループを削除");
+    del.onclick = () => { if (state.groups.length > 1) { state.groups.splice(i, 1); renderGroups(); update(); } };
+    row.append(del);
+    box.append(row);
+  });
+}
+
+function renderResult(r) {
+  const p = $("resultPanel"); p.textContent = "";
+  if (r.empty) { p.append(el("p", "meta", "合計金額と人数を入力してください")); return; }
+
+  if (!r.tilt) {
+    p.append(el("div", "meta", "1人あたり"), el("div", "big", yen(r.rows[0].pay)));
+  } else {
+    p.append(el("div", "meta", "グループ別の1人あたり金額"));
+    const t = el("table");
+    const head = el("tr"); ["グループ", "人数", "倍率", "1人あたり"].forEach(h => head.append(el("th", null, h)));
+    t.append(head);
+    r.rows.forEach(x => {
+      const tr = el("tr");
+      [x.name, x.count + "人", "×" + x.rate, yen(x.pay)].forEach((v, i) => { const td = el("td", null, v); if (i === 3) td.style.fontWeight = "800"; tr.append(td); });
+      t.append(tr);
+    });
+    p.append(t);
+  }
+  const sums = el("div"); sums.style.marginTop = "12px";
+  const add = (k, v, cls) => { const d = el("div", "sum" + (cls ? " " + cls : "")); d.append(el("span", null, k), el("b", null, v)); sums.append(d); };
+  add("合計 / 人数", `${yen(r.total)} / ${r.people}人`);
+  add("集まる金額", yen(r.collected));
+  add(r.surplus > 0 ? "余り（切り上げ分）" : "お釣り・余り", yen(r.surplus), "surplus");
+  p.append(sums);
+}
+
+function update() {
+  state.total = $("total").value; state.people = $("people").value;
+  $("peopleBox").hidden = state.tilt;
+  $("tiltBox").hidden = !state.tilt;
+  const r = calc();
+  last = r.empty ? null : r;
+  renderResult(r);
+  $("copy").disabled = !last; $("copy").style.opacity = last ? 1 : .5;
+  const text = last
+    ? `合計${yen(last.total)}を${last.people}人で割り勘${last.tilt ? "（傾斜）" : "：1人" + yen(last.rows[0].pay)} #バイブコーディング100日チャレンジ Day2「割り勘・傾斜計算機」`
+    : "Day2「割り勘・傾斜計算機」を作りました #バイブコーディング100日チャレンジ";
+  $("share").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(location.href);
+  save();
+}
+
+function toast(msg) { $("toast").textContent = msg; setTimeout(() => { $("toast").textContent = ""; }, 2000); }
+
+$("copy").addEventListener("click", async () => {
+  if (!last) return;
+  const text = buildText(last);
+  try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove(); toast(ok ? "コピーしました" : "コピーに失敗しました");
+  }
+});
+
+$("tilt").addEventListener("change", e => { state.tilt = e.target.checked; update(); });
+$("total").addEventListener("input", update);
+$("people").addEventListener("input", update);
+$("addGroup").addEventListener("click", () => { state.groups.push({ name:"グループ" + (state.groups.length + 1), count:1, rate:1 }); renderGroups(); update(); });
+$("savePreset").addEventListener("click", () => {
+  const name = $("presetName").value.trim();
+  if (!name) { toast("プリセット名を入力してください"); return; }
+  const item = { name, groups:state.groups.map(g => ({ ...g })) };
+  const i = userPresets.findIndex(p => p.name === name);
+  if (i >= 0) userPresets[i] = item; else userPresets.push(item);
+  savePresets(); $("presetName").value = ""; renderPresets(); toast("保存しました");
+});
+
+load();
+$("total").value = state.total; $("people").value = state.people; $("tilt").checked = state.tilt;
+renderUnits(); renderPresets(); renderGroups(); update();
+</script>
+</body>
+</html>
