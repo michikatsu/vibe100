@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 004｜買い出しリスト共有メモ</title>
+<meta name="description" content="品名を入れるだけで、スーパーの売り場順（野菜→肉→日用品…）に自動で並べ替え。LINEに貼れる共有テキストもワンタップ。">
+<meta property="og:title" content="Day 004｜買い出しリスト共有メモ">
+<meta property="og:description" content="品名を入れるだけで売り場順に自動で並べ替え。共有テキストもワンタップ。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michikatsu.github.io/vibe100/day004/">
+<meta property="og:image" content="https://michikatsu.github.io/vibe100/day004/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb; --accent:#4f46e5; --soft:#eef2ff; --ok:#059669; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px 48px; }
+  .back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-size:.9rem; }
+  h1 { margin:0 0 4px; font-size:1.4rem; line-height:1.3; }
+  .lead { margin:0 0 16px; color:var(--sub); font-size:.9rem; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  button { font:inherit; cursor:pointer; }
+  .btn { min-height:44px; padding:0 16px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:700; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); font-weight:400; }
+  .btn.sub { background:#fff; color:var(--sub); border:1px solid var(--line); font-weight:400; }
+  input[type=text], textarea, select { width:100%; border:1px solid var(--line); border-radius:12px; font-size:16px; font-family:inherit; background:#fff; color:var(--text); }
+  input[type=text] { height:44px; padding:0 12px; }
+  textarea { padding:10px 12px; min-height:100px; }
+  select { height:44px; padding:0 8px; }
+  button:focus-visible, input:focus, textarea:focus, select:focus, summary:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { display:flex; gap:8px; }
+  .row > input { flex:1; min-width:0; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .tools > * { flex:1 1 40%; }
+  .cat { background:var(--card); border:1px solid var(--line); border-radius:16px; margin-bottom:12px; overflow:hidden; }
+  .cat h2 { margin:0; padding:8px 14px; font-size:.9rem; background:var(--soft); color:var(--accent); display:flex; justify-content:space-between; }
+  .item { display:flex; align-items:center; gap:4px; border-top:1px solid var(--line); min-height:48px; }
+  .item:first-of-type { border-top:0; }
+  .item label { flex:1; min-width:0; display:flex; align-items:center; gap:10px; min-height:48px; padding:0 8px 0 14px; cursor:pointer; word-break:break-all; }
+  .item input[type=checkbox] { width:22px; height:22px; flex:0 0 auto; accent-color:var(--accent); }
+  .item.done label span { text-decoration:line-through; color:#9ca3af; }
+  .item select { width:8.5em; flex:0 0 auto; height:40px; margin-right:4px; }
+  .item .del { width:44px; height:44px; border:0; background:transparent; color:var(--sub); font-size:1.2rem; }
+  .empty { text-align:center; color:var(--sub); padding:28px 0; }
+  details { margin-bottom:16px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:0 16px; }
+  summary { min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:700; font-size:.95rem; }
+  details[open] { padding-bottom:16px; }
+  .ord { display:flex; align-items:center; gap:6px; min-height:44px; border-top:1px solid var(--line); }
+  .ord span { flex:1; }
+  .ord button { width:44px; height:40px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .meta { color:var(--sub); font-size:.8rem; }
+  .toast { text-align:center; color:var(--ok); font-size:.85rem; min-height:1.4em; }
+  .share { display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:16px; border-radius:12px; background:#111; color:#fff; text-decoration:none; font-weight:700; }
+  footer { text-align:center; color:var(--sub); font-size:.78rem; margin-top:20px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← 一覧に戻る</a>
+  <h1>買い出しリスト共有メモ</h1>
+  <p class="lead">品名を入れると、スーパーの売り場順に自動で並べ替えます。</p>
+
+  <form class="panel" id="form">
+    <div class="row">
+      <input id="name" type="text" placeholder="例：にんじん、豚肉、洗剤" aria-label="品名" autocomplete="off">
+      <button class="btn" type="submit">追加</button>
+    </div>
+    <p class="meta" style="margin:8px 0 0">「、」「,」区切りでまとめて追加できます。</p>
+  </form>
+
+  <div class="tools">
+    <button class="btn" id="copy" type="button">リストをコピー</button>
+    <button class="btn ghost" id="shareNative" type="button" hidden>共有する</button>
+    <button class="btn sub" id="editMode" type="button" aria-pressed="false">分類を直す</button>
+    <button class="btn sub" id="clearDone" type="button">購入済みを削除</button>
+  </div>
+  <div class="toast" id="toast" aria-live="polite"></div>
+
+  <main id="list"></main>
+
+  <details>
+    <summary>売り場順を変更する</summary>
+    <div id="order"></div>
+    <button class="btn sub" id="resetOrder" type="button" style="width:100%;margin-top:10px">初期の順番に戻す</button>
+  </details>
+
+  <details>
+    <summary>共有されたリストを取り込む</summary>
+    <p class="meta">コピーしたリスト（「■野菜 ・にんじん」の形式）や、1行1品のメモを貼り付けてください。</p>
+    <textarea id="paste" placeholder="ここに貼り付け"></textarea>
+    <button class="btn" id="import" type="button" style="width:100%;margin-top:8px">取り込む</button>
+  </details>
+
+  <button class="btn sub" id="clearAll" type="button" style="width:100%">すべて削除</button>
+  <a class="share" id="share" href="#" target="_blank" rel="noopener">Xでシェアする</a>
+  <footer>#バイブコーディング100日チャレンジ Day 4</footer>
+</div>
+
+<script>
+// ==PURE==
+const DEFAULT_ORDER = ["野菜","果物","肉","魚介","卵・乳製品","豆腐・納豆","パン・主食","調味料・乾物","冷凍・加工食品","飲料","日用品","その他"];
+const DICT = {
+  "野菜":["にんじん","人参","玉ねぎ","たまねぎ","玉葱","じゃがいも","ジャガイモ","キャベツ","レタス","トマト","きゅうり","キュウリ","なす","ナス","ピーマン","ほうれん草","小松菜","白菜","大根","ねぎ","ネギ","もやし","ブロッコリー","かぼちゃ","きのこ","しめじ","えのき","しいたけ","椎茸","にら","ニラ","ごぼう","れんこん","さつまいも","生姜","しょうが","にんにく","ニンニク","アボカド","水菜","サラダ","野菜"],
+  "果物":["りんご","リンゴ","バナナ","みかん","ミカン","オレンジ","いちご","イチゴ","ぶどう","ブドウ","レモン","キウイ","桃","梨","柿","すいか","スイカ","メロン","パイナップル","果物","フルーツ"],
+  "肉":["豚","牛肉","鶏","ひき肉","挽肉","ベーコン","ハム","ソーセージ","ウインナー","肉","ささみ","手羽","ステーキ"],
+  "魚介":["鮭","さけ","サーモン","さば","サバ","あじ","アジ","いわし","ぶり","たら","まぐろ","マグロ","刺身","えび","エビ","いか","イカ","たこ","あさり","しじみ","ほたて","貝","魚","ちくわ","かまぼこ","しらす","干物","塩鮭"],
+  "卵・乳製品":["鶏卵","卵","たまご","玉子","牛乳","ミルク","ヨーグルト","チーズ","バター","生クリーム","マーガリン"],
+  "豆腐・納豆":["豆腐","とうふ","納豆","なっとう","油揚げ","厚揚げ","こんにゃく","キムチ","漬物"],
+  "パン・主食":["パン","米","ごはん","ご飯","パスタ","スパゲッティ","うどん","そば","ラーメン","麺","そうめん","シリアル","餅","小麦粉"],
+  "調味料・乾物":["醤油","しょうゆ","味噌","みそ","塩","砂糖","酢","みりん","酒","油","ソース","ケチャップ","マヨネーズ","ドレッシング","だし","コンソメ","ルウ","カレー","スパイス","こしょう","ごま","のり","海苔","わかめ","乾燥","缶","ツナ","トマト缶","レトルト","お菓子","スナック","チョコ","クッキー","せんべい"],
+  "冷凍・加工食品":["冷凍","アイス","餃子","ギョーザ","唐揚げ","からあげ","コロッケ","ピザ","チャーハン","惣菜","弁当"],
+  "飲料":["水","お茶","麦茶","緑茶","紅茶","コーヒー","ジュース","炭酸","ビール","ワイン","チューハイ","日本酒","ウイスキー","豆乳","コーラ","サイダー","スポーツドリンク","ミネラルウォーター"],
+  "日用品":["洗剤","柔軟剤","シャンプー","リンス","コンディショナー","ボディソープ","石鹸","せっけん","歯磨き","歯ブラシ","ティッシュ","トイレットペーパー","ペーパー","ラップ","ホイル","ゴミ袋","ポリ袋","スポンジ","洗濯","漂白","電池","マスク","綿棒","ハンドソープ","生理用品","おむつ","化粧","電球","掃除"]
+};
+
+function classify(name) {
+  const n = String(name).replace(/\s/g, "");
+  if (/冷凍|アイス/.test(n)) return "冷凍・加工食品";
+  let best = null, len = 0;
+  for (const cat of DEFAULT_ORDER) {
+    for (const kw of (DICT[cat] || [])) {
+      if (n.includes(kw) && kw.length > len) { best = cat; len = kw.length; }
+    }
+  }
+  return best || "その他";
+}
+
+function splitNames(text) {
+  return String(text).split(/[\n,、，;；]+/)
+    .map(s => s.trim())
+    .filter(s => s && !/^[■【]/.test(s))
+    .map(s => s.replace(/^[・\-•*☐□✓✔\s]+/, "").trim())
+    .filter(Boolean);
+}
+
+function groupItems(items, order) {
+  const cats = order.slice();
+  items.forEach(i => { if (!cats.includes(i.cat)) cats.push(i.cat); });
+  return cats.map(cat => ({
+    cat,
+    items: items.filter(i => i.cat === cat).sort((a, b) => Number(a.done) - Number(b.done))
+  })).filter(g => g.items.length);
+}
+
+function buildText(items, order) {
+  const lines = ["【買い出しリスト】"];
+  groupItems(items.filter(i => !i.done), order).forEach(g => {
+    lines.push("■" + g.cat);
+    g.items.forEach(i => lines.push("・" + i.name));
+  });
+  return lines.join("\n");
+}
+// ==/PURE==
+
+const $ = id => document.getElementById(id);
+const K_ITEMS = "day004:items", K_ORDER = "day004:order";
+let items = [], order = DEFAULT_ORDER.slice(), edit = false;
+
+function load() {
+  try { const v = JSON.parse(localStorage.getItem(K_ITEMS)); if (Array.isArray(v)) items = v.filter(x => x && typeof x.name === "string").map(x => ({ id:String(x.id), name:x.name, cat:DEFAULT_ORDER.includes(x.cat) ? x.cat : "その他", done:!!x.done })); } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(K_ORDER)); if (Array.isArray(o) && DEFAULT_ORDER.every(c => o.includes(c)) && o.length === DEFAULT_ORDER.length) order = o; } catch (e) {}
+}
+function save() {
+  try { localStorage.setItem(K_ITEMS, JSON.stringify(items)); localStorage.setItem(K_ORDER, JSON.stringify(order)); } catch (e) {}
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function toast(m) { $("toast").textContent = m; setTimeout(() => { $("toast").textContent = ""; }, 2000); }
+
+function addNames(names) {
+  let n = 0;
+  names.forEach(name => { items.push({ id:uid(), name, cat:classify(name), done:false }); n++; });
+  render(); return n;
+}
+
+function render() {
+  const box = $("list"); box.textContent = "";
+  const groups = groupItems(items, order);
+  if (!groups.length) box.append(el("p", "empty", "リストは空です。品名を入力してください"));
+  groups.forEach(g => {
+    const sec = el("section", "cat");
+    const h = el("h2"); h.append(el("span", null, g.cat), el("span", null, g.items.filter(i => !i.done).length + "/" + g.items.length));
+    sec.append(h);
+    g.items.forEach(it => {
+      const row = el("div", "item" + (it.done ? " done" : ""));
+      const lab = el("label");
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = it.done;
+      cb.onchange = () => { it.done = cb.checked; render(); };
+      lab.append(cb, el("span", null, it.name));
+      row.append(lab);
+      if (edit) {
+        const sel = document.createElement("select"); sel.setAttribute("aria-label", it.name + "の分類");
+        DEFAULT_ORDER.forEach(c => { const o = el("option", null, c); o.value = c; if (c === it.cat) o.selected = true; sel.append(o); });
+        sel.onchange = () => { it.cat = sel.value; render(); };
+        row.append(sel);
+      }
+      const del = el("button", "del", "×"); del.type = "button"; del.setAttribute("aria-label", it.name + "を削除");
+      del.onclick = () => { items = items.filter(x => x !== it); render(); };
+      row.append(del);
+      sec.append(row);
+    });
+    box.append(sec);
+  });
+  renderOrder();
+  const text = items.some(i => !i.done)
+    ? "売り場順に自動で並ぶ買い出しメモを作りました！ #バイブコーディング100日チャレンジ Day4「買い出しリスト共有メモ」"
+    : "Day4「買い出しリスト共有メモ」を作りました #バイブコーディング100日チャレンジ";
+  $("share").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(location.href);
+  save();
+}
+
+function renderOrder() {
+  const box = $("order"); box.textContent = "";
+  order.forEach((c, i) => {
+    const r = el("div", "ord"); r.append(el("span", null, (i + 1) + ". " + c));
+    const mv = (label, d) => { const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-label", c + "を" + (d < 0 ? "上" : "下") + "へ");
+      b.disabled = i + d < 0 || i + d >= order.length; b.onclick = () => { [order[i], order[i + d]] = [order[i + d], order[i]]; render(); }; return b; };
+    r.append(mv("↑", -1), mv("↓", 1)); box.append(r);
+  });
+}
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const names = splitNames($("name").value);
+  if (names.length) addNames(names);
+  $("name").value = ""; $("name").focus();
+});
+$("copy").addEventListener("click", async () => {
+  if (!items.some(i => !i.done)) { toast("コピーする品目がありません"); return; }
+  const t = buildText(items, order);
+  try { await navigator.clipboard.writeText(t); toast("コピーしました"); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} ta.remove();
+    toast(ok ? "コピーしました" : "コピーに失敗しました");
+  }
+});
+if (navigator.share) {
+  $("shareNative").hidden = false;
+  $("shareNative").addEventListener("click", () => { if (items.some(i => !i.done)) navigator.share({ text:buildText(items, order) }).catch(() => {}); else toast("共有する品目がありません"); });
+}
+$("editMode").addEventListener("click", () => { edit = !edit; $("editMode").setAttribute("aria-pressed", String(edit)); $("editMode").textContent = edit ? "分類の編集を終了" : "分類を直す"; render(); });
+$("clearDone").addEventListener("click", () => { items = items.filter(i => !i.done); render(); });
+$("clearAll").addEventListener("click", () => { if (items.length && confirm("リストをすべて削除しますか？")) { items = []; render(); } });
+$("resetOrder").addEventListener("click", () => { order = DEFAULT_ORDER.slice(); render(); });
+$("import").addEventListener("click", () => {
+  const names = splitNames($("paste").value);
+  if (!names.length) { toast("取り込める品目がありません"); return; }
+  addNames(names); $("paste").value = ""; toast(names.length + "件を取り込みました");
+});
+
+load(); render();
+</script>
+</body>
+</html>

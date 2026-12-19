@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 005｜洗濯指数＆部屋干し乾燥時間予測</title>
+<meta name="description" content="気温・湿度・風速を入れるだけで、洗濯指数と洗濯物が乾くまでの目安時間がわかります。部屋干し・除湿機・扇風機にも対応。">
+<meta property="og:title" content="Day 005｜洗濯指数＆部屋干し乾燥時間予測">
+<meta property="og:description" content="気温・湿度・風速から、洗濯指数と乾くまでの目安時間を表示します。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michikatsu.github.io/vibe100/day005/">
+<meta property="og:image" content="https://michikatsu.github.io/vibe100/day005/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb; --accent:#4f46e5; --soft:#eef2ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px 48px; }
+  .back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-size:.9rem; }
+  h1 { margin:0 0 4px; font-size:1.4rem; line-height:1.3; }
+  .lead { margin:0 0 16px; color:var(--sub); font-size:.9rem; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 10px; font-size:1rem; }
+  label.f { display:block; font-size:.8rem; color:var(--sub); margin-bottom:4px; }
+  input[type=number], input[type=time] { width:100%; height:44px; padding:0 12px; border:1px solid var(--line); border-radius:12px; font-size:16px; background:#fff; color:var(--text); font-family:inherit; }
+  input:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .three { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .seg { display:flex; gap:6px; margin-bottom:12px; }
+  button { font:inherit; cursor:pointer; }
+  .opt { flex:1; min-height:44px; padding:0 6px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--text); }
+  .opt[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .chk { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; }
+  .chk input { width:22px; height:22px; accent-color:var(--accent); }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .presets .opt { flex:0 1 auto; padding:0 14px; min-height:40px; border-radius:99px; font-size:.88rem; }
+  .result { text-align:center; }
+  .score { font-size:3rem; font-weight:800; line-height:1.1; }
+  .score small { font-size:1rem; font-weight:400; color:var(--sub); }
+  .label { font-size:1.05rem; font-weight:700; margin:2px 0 10px; }
+  .gauge { height:12px; border-radius:99px; background:var(--line); overflow:hidden; margin:8px 0 14px; }
+  .gauge span { display:block; height:100%; width:0; transition:width .3s; }
+  .time { background:var(--soft); border-radius:14px; padding:12px; }
+  .time b { font-size:1.6rem; color:var(--accent); }
+  .tips { text-align:left; margin:12px 0 0; padding-left:1.2em; font-size:.9rem; }
+  .note { color:var(--sub); font-size:.78rem; margin-top:10px; }
+  .share { display:flex; align-items:center; justify-content:center; min-height:48px; border-radius:12px; background:#111; color:#fff; text-decoration:none; font-weight:700; }
+  footer { text-align:center; color:var(--sub); font-size:.78rem; margin-top:20px; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← 一覧に戻る</a>
+  <h1>洗濯指数＆部屋干し乾燥時間予測</h1>
+  <p class="lead">気温・湿度・風速を入れると、乾くまでの目安がわかります。</p>
+
+  <section class="panel">
+    <div class="presets" id="presets"></div>
+    <div class="three">
+      <div><label class="f" for="temp">気温（℃）</label><input id="temp" type="number" inputmode="decimal" step="0.5" min="-10" max="45"></div>
+      <div><label class="f" for="hum">湿度（%）</label><input id="hum" type="number" inputmode="numeric" step="1" min="0" max="100"></div>
+      <div><label class="f" for="wind">風速（m/s）</label><input id="wind" type="number" inputmode="decimal" step="0.5" min="0" max="15"></div>
+    </div>
+
+    <h2 style="margin-top:16px">干す場所</h2>
+    <div class="seg" id="placeSeg"></div>
+    <h2>洗濯物の量</h2>
+    <div class="seg" id="amountSeg"></div>
+
+    <label class="chk"><input id="dehu" type="checkbox"> 除湿機を使う</label>
+    <label class="chk"><input id="fan" type="checkbox"> 扇風機・サーキュレーターを使う</label>
+    <div style="margin-top:8px"><label class="f" for="start">干し始める時刻</label><input id="start" type="time"></div>
+  </section>
+
+  <section class="panel result" id="result" aria-live="polite"></section>
+
+  <a class="share" id="share" href="#" target="_blank" rel="noopener">Xでシェアする</a>
+  <footer>#バイブコーディング100日チャレンジ Day 5</footer>
+</div>
+
+<script>
+// ==PURE==
+// 飽和水蒸気圧（hPa, Magnus式）
+const satVP = t => 6.1078 * Math.pow(10, 7.5 * t / (t + 237.3));
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const AMOUNT = { small:{ l:"少なめ", w:3.6 }, normal:{ l:"ふつう", w:6 }, large:{ l:"多め", w:9 } };
+
+// 乾燥時間（時間）。飽差が大きいほど・風が強いほど早く乾く。
+function dryHours(o) {
+  const t = clamp(o.temp, -10, 45);
+  let rh = clamp(o.hum, 0, 100);
+  let wind = clamp(o.wind, 0, 15);
+  if (o.place === "indoor") { wind = 0; if (o.fan) wind += 1.5; }
+  if (o.dehu && o.place === "indoor") rh = Math.max(35, rh - 15);
+  const vpd = satVP(t) * (1 - rh / 100);
+  const rate = 0.05 + 0.04 * vpd * (1 + 0.35 * wind);
+  return AMOUNT[o.amount].w / rate;
+}
+
+// 洗濯指数 0〜100：2時間以内で100、12時間以上で0
+function laundryIndex(hours) { return Math.round(100 * clamp((12 - hours) / 10, 0, 1)); }
+
+function labelFor(score) {
+  if (score >= 80) return { t:"絶好の洗濯日和", c:"#059669" };
+  if (score >= 60) return { t:"よく乾く", c:"#65a30d" };
+  if (score >= 40) return { t:"ふつう", c:"#d97706" };
+  if (score >= 20) return { t:"乾きにくい", c:"#ea580c" };
+  return { t:"かなり乾きにくい", c:"#dc2626" };
+}
+
+function fmtDuration(h) {
+  if (h >= 24) return "24時間以上";
+  const m = Math.max(10, Math.round(h * 60 / 10) * 10);
+  const hh = Math.floor(m / 60), mm = m % 60;
+  return hh ? (mm ? `約${hh}時間${mm}分` : `約${hh}時間`) : `約${mm}分`;
+}
+// ==/PURE==
+
+const $ = id => document.getElementById(id);
+const KEY = "day005:state";
+const PRESETS = [
+  { n:"夏の晴れ（屋外）", s:{ temp:30, hum:40, wind:3, place:"outdoor", amount:"normal", dehu:false, fan:false } },
+  { n:"梅雨の部屋干し", s:{ temp:24, hum:80, wind:0, place:"indoor", amount:"normal", dehu:false, fan:false } },
+  { n:"梅雨＋除湿機＋扇風機", s:{ temp:24, hum:80, wind:0, place:"indoor", amount:"normal", dehu:true, fan:true } },
+  { n:"冬の室内", s:{ temp:15, hum:50, wind:0, place:"indoor", amount:"normal", dehu:false, fan:false } }
+];
+function nowHHMM() { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+let st = { temp:25, hum:60, wind:2, place:"outdoor", amount:"normal", dehu:false, fan:false, start:"" };
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === "object") {
+    st.temp = Number.isFinite(+s.temp) ? +s.temp : st.temp; st.hum = Number.isFinite(+s.hum) ? +s.hum : st.hum; st.wind = Number.isFinite(+s.wind) ? +s.wind : st.wind;
+    if (s.place === "indoor" || s.place === "outdoor") st.place = s.place;
+    if (AMOUNT[s.amount]) st.amount = s.amount;
+    st.dehu = !!s.dehu; st.fan = !!s.fan; if (typeof s.start === "string") st.start = s.start; } } catch (e) {}
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function seg(boxId, opts, key) {
+  const box = $(boxId); box.textContent = "";
+  opts.forEach(([v, l]) => { const b = el("button", "opt", l); b.type = "button"; b.setAttribute("aria-pressed", String(st[key] === v));
+    b.onclick = () => { st[key] = v; seg(boxId, opts, key); update(); }; box.append(b); });
+}
+function syncInputs() {
+  $("temp").value = st.temp; $("hum").value = st.hum; $("wind").value = st.wind;
+  $("dehu").checked = st.dehu; $("fan").checked = st.fan; $("start").value = st.start || nowHHMM();
+  seg("placeSeg", [["outdoor", "屋外"], ["indoor", "室内（部屋干し）"]], "place");
+  seg("amountSeg", Object.entries(AMOUNT).map(([k, v]) => [k, v.l]), "amount");
+}
+
+let last = null;
+function update() {
+  const num = (id, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : d; };
+  st.temp = num("temp", NaN); st.hum = num("hum", NaN); st.wind = num("wind", 0);
+  st.dehu = $("dehu").checked; st.fan = $("fan").checked; st.start = $("start").value;
+  $("dehu").disabled = st.place !== "indoor"; $("fan").disabled = st.place !== "indoor";
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+
+  const box = $("result"); box.textContent = "";
+  if (!Number.isFinite(st.temp) || !Number.isFinite(st.hum)) { box.append(el("p", "note", "気温と湿度を入力してください")); last = null; share(); return; }
+
+  const h = dryHours(st), score = laundryIndex(h), lb = labelFor(score);
+  last = { h, score, lb };
+  const sc = el("div", "score"); sc.style.color = lb.c; sc.append(document.createTextNode(String(score)), el("small", null, " / 100"));
+  const g = el("div", "gauge"); const gs = el("span"); gs.style.background = lb.c; g.append(gs);
+  box.append(el("div", "note", "洗濯指数"), sc, el("div", "label", lb.t), g);
+  requestAnimationFrame(() => { gs.style.width = score + "%"; });
+
+  const tm = el("div", "time");
+  tm.append(el("div", "note", "乾くまでの目安"), el("b", null, fmtDuration(h)));
+  if (h < 24 && st.start) {
+    const [hh, mm] = st.start.split(":").map(Number);
+    if (Number.isFinite(hh) && Number.isFinite(mm)) {
+      const done = hh * 60 + mm + Math.round(h * 60), d = Math.floor(done / 1440);
+      const t = done % 1440;
+      tm.append(el("div", "note", `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} ごろ${d ? "（翌日）" : ""}`));
+    }
+  }
+  box.append(tm);
+
+  const tips = [];
+  if (st.place === "indoor") {
+    if (!st.dehu) tips.push("除湿機を使うと乾燥が早まります");
+    if (!st.fan) tips.push("扇風機やサーキュレーターで風を当てると効果的です");
+    if (st.hum >= 70) tips.push("湿度が高めです。窓を閉めて除湿するのがおすすめです");
+    tips.push("洗濯物の間隔をこぶし1個ぶん空けて干しましょう");
+  } else {
+    if (st.hum >= 80) tips.push("湿度が高く乾きにくいです。室内干しも検討を");
+    if (st.wind < 1) tips.push("風が弱いので、洗濯物の間隔を広めに");
+    if (score >= 60) tips.push("早めに干して、昼のうちに取り込むとさわやかです");
+  }
+  if (h >= 12) tips.push("生乾き臭が出やすい条件です。脱水を長めにするのも有効です");
+  if (tips.length) { const ul = el("ul", "tips"); tips.slice(0, 4).forEach(t => ul.append(el("li", null, t))); box.append(ul); }
+  box.append(el("p", "note", "※ 気象式にもとづく簡易的な目安です。素材や厚みで前後します。"));
+  share();
+}
+function share() {
+  const text = last ? `今日の洗濯指数は${last.score}（${last.lb.t}）、乾くまで${fmtDuration(last.h)} #バイブコーディング100日チャレンジ Day5「洗濯指数＆部屋干し乾燥時間予測」`
+    : "Day5「洗濯指数＆部屋干し乾燥時間予測」を作りました #バイブコーディング100日チャレンジ";
+  $("share").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(location.href);
+}
+
+PRESETS.forEach(p => { const b = el("button", "opt", p.n); b.type = "button"; b.onclick = () => { Object.assign(st, p.s, { start:$("start").value }); syncInputs(); update(); }; $("presets").append(b); });
+["temp", "hum", "wind", "dehu", "fan", "start"].forEach(id => $(id).addEventListener("input", update));
+
+load(); syncInputs(); update();
+</script>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 006｜サブスク棚卸し＆年間総額チェッカー</title>
+<meta name="description" content="月額サービスを入れるだけで「年間〇万円」と「10年でいくら」を警告表示。解約候補にチェックすると節約額もわかります。">
+<meta property="og:title" content="Day 006｜サブスク棚卸し＆年間総額チェッカー">
+<meta property="og:description" content="月額サービスを入れると「年間〇万円」と警告表示。解約した場合の節約額もわかります。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michikatsu.github.io/vibe100/day006/">
+<meta property="og:image" content="https://michikatsu.github.io/vibe100/day006/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb; --accent:#4f46e5; --soft:#eef2ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px 48px; }
+  .back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-size:.9rem; }
+  h1 { margin:0 0 4px; font-size:1.4rem; line-height:1.3; }
+  .lead { margin:0 0 16px; color:var(--sub); font-size:.9rem; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 10px; font-size:1rem; }
+  label.f { display:block; font-size:.8rem; color:var(--sub); margin-bottom:4px; }
+  input[type=text], input[type=number] { width:100%; height:44px; padding:0 12px; border:1px solid var(--line); border-radius:12px; font-size:16px; background:#fff; color:var(--text); font-family:inherit; }
+  input:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  button { font:inherit; cursor:pointer; }
+  .btn { min-height:44px; padding:0 16px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:700; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid .full { grid-column:1 / 3; }
+  .seg { display:flex; gap:6px; }
+  .opt { flex:1; min-height:44px; padding:0 6px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--text); }
+  .opt[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .presets button { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:99px; background:#fff; color:var(--text); font-size:.82rem; }
+  .meta { color:var(--sub); font-size:.78rem; }
+
+  .total { text-align:center; border-radius:16px; padding:18px 12px; margin-bottom:16px; border:2px solid; }
+  .total .big { font-size:2.4rem; font-weight:800; line-height:1.2; }
+  .total .msg { font-weight:700; margin-top:4px; }
+  .lv0 { background:#ecfdf5; border-color:#10b981; color:#065f46; }
+  .lv1 { background:#fefce8; border-color:#eab308; color:#854d0e; }
+  .lv2 { background:#fff7ed; border-color:#f97316; color:#9a3412; }
+  .lv3 { background:#fef2f2; border-color:#ef4444; color:#991b1b; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; font-size:.85rem; color:var(--text); }
+  .stats div { background:rgba(255,255,255,.7); border-radius:10px; padding:6px 8px; }
+  .stats b { display:block; font-size:1rem; }
+
+  .item { display:grid; grid-template-columns:1fr auto 44px; gap:4px 8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  .item:first-child { border-top:0; }
+  .item .nm { font-weight:700; word-break:break-all; }
+  .item .yr { font-weight:700; text-align:right; }
+  .item .del { width:44px; height:44px; border:0; background:transparent; color:var(--sub); font-size:1.2rem; grid-row:1 / 3; grid-column:3; }
+  .item .cn { grid-column:1 / 3; display:flex; align-items:center; gap:8px; min-height:36px; font-size:.85rem; color:var(--sub); cursor:pointer; }
+  .item .cn input { width:20px; height:20px; accent-color:#dc2626; }
+  .item.cancel .nm, .item.cancel .yr { text-decoration:line-through; color:#9ca3af; }
+  .empty { text-align:center; color:var(--sub); padding:20px 0; }
+  .share { display:flex; align-items:center; justify-content:center; min-height:48px; border-radius:12px; background:#111; color:#fff; text-decoration:none; font-weight:700; }
+  footer { text-align:center; color:var(--sub); font-size:.78rem; margin-top:20px; }
+  .err { color:#b91c1c; font-size:.82rem; min-height:1.2em; margin:6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← 一覧に戻る</a>
+  <h1>サブスク棚卸し＆年間総額チェッカー</h1>
+  <p class="lead">契約中のサービスを入れて、1年間でいくら払っているか確認しましょう。</p>
+
+  <section class="total lv0" id="total" aria-live="polite"></section>
+
+  <form class="panel" id="form">
+    <h2>サービスを追加</h2>
+    <div class="presets" id="presets" aria-label="よくあるサービス（金額は目安）"></div>
+    <div class="grid">
+      <div class="full"><label class="f" for="name">サービス名</label><input id="name" type="text" maxlength="30" placeholder="例：動画配信" autocomplete="off"></div>
+      <div><label class="f" for="amount">金額（円）</label><input id="amount" type="number" inputmode="numeric" min="1" step="1" placeholder="1490"></div>
+      <div><label class="f">支払い周期</label>
+        <div class="seg" id="cycleSeg"></div></div>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn" type="submit" style="width:100%;margin-top:6px">追加する</button>
+    <p class="meta" style="margin-bottom:0">※ ひな形の金額は目安です。実際の料金に合わせて編集してください。</p>
+  </form>
+
+  <section class="panel">
+    <h2>登録中のサービス</h2>
+    <div id="list"></div>
+  </section>
+
+  <a class="share" id="share" href="#" target="_blank" rel="noopener">Xでシェアする</a>
+  <footer>#バイブコーディング100日チャレンジ Day 6</footer>
+</div>
+
+<script>
+// ==PURE==
+const annual = s => s.cycle === "year" ? s.amount : s.amount * 12;
+function summarize(subs) {
+  const all = subs.reduce((a, s) => a + annual(s), 0);
+  const cancel = subs.filter(s => s.cancel).reduce((a, s) => a + annual(s), 0);
+  return { annual:all, monthly:Math.floor(all / 12), tenYears:all * 10, cancel, after:all - cancel };
+}
+// 警告レベル：5万円未満=0（安心）、5万=1（注意）、10万=2（警告）、30万=3（危険）
+function level(yen) { return yen >= 300000 ? 3 : yen >= 100000 ? 2 : yen >= 50000 ? 1 : 0; }
+function fmtMan(yen) {
+  if (yen < 10000) return yen.toLocaleString("ja-JP") + "円";
+  const m = Math.round(yen / 1000) / 10;
+  return (Number.isInteger(m) ? String(m) : m.toFixed(1)) + "万円";
+}
+const MSG = ["まだ軽め。定期的に見直しましょう", "年間5万円超え。使っていないものはありませんか？", "年間10万円超え！棚卸しがおすすめです", "年間30万円超え！！今すぐ見直しましょう"];
+// ==/PURE==
+
+const $ = id => document.getElementById(id);
+const KEY = "day006:subs";
+const TEMPLATES = [
+  ["動画配信", 1490, "month"], ["音楽配信", 1080, "month"], ["Amazonプライム", 5900, "year"], ["クラウド保存", 130, "month"],
+  ["電子書籍読み放題", 980, "month"], ["AIチャット", 3000, "month"], ["ジム", 8000, "month"], ["ゲーム配信", 1000, "month"]
+];
+let subs = [], cycle = "month";
+function load() {
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) subs = v.filter(s => s && typeof s.name === "string" && Number.isFinite(+s.amount) && +s.amount > 0)
+    .map(s => ({ id:String(s.id), name:s.name, amount:Math.floor(+s.amount), cycle:s.cycle === "year" ? "year" : "month", cancel:!!s.cancel })); } catch (e) {}
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(subs)); } catch (e) {} }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const yen = n => n.toLocaleString("ja-JP") + "円";
+
+function renderCycle() {
+  const box = $("cycleSeg"); box.textContent = "";
+  [["month", "月額"], ["year", "年額"]].forEach(([v, l]) => { const b = el("button", "opt", l); b.type = "button"; b.setAttribute("aria-pressed", String(cycle === v)); b.onclick = () => { cycle = v; renderCycle(); }; box.append(b); });
+}
+
+function render() {
+  const sm = summarize(subs), lv = level(sm.annual);
+  const t = $("total"); t.className = "total lv" + lv; t.textContent = "";
+  t.append(el("div", null, "年間の支払い総額"), el("div", "big", subs.length ? "年間 " + fmtMan(sm.annual) : "—"));
+  if (subs.length) {
+    t.append(el("div", "msg", MSG[lv]));
+    const st = el("div", "stats");
+    const cell = (k, v) => { const d = el("div"); d.append(el("span", null, k), el("b", null, v)); st.append(d); };
+    cell("年間（正確な金額）", yen(sm.annual)); cell("月あたり", yen(sm.monthly));
+    cell("10年間では", fmtMan(sm.tenYears));
+    cell(sm.cancel ? "解約すると年間" : "解約候補を選ぶと", sm.cancel ? yen(sm.cancel) + " 節約" : "節約額が出ます");
+    t.append(st);
+  } else t.append(el("div", "msg", "サービスを追加してください"));
+
+  const list = $("list"); list.textContent = "";
+  if (!subs.length) list.append(el("p", "empty", "まだ登録がありません"));
+  subs.slice().sort((a, b) => annual(b) - annual(a)).forEach(s => {
+    const row = el("div", "item" + (s.cancel ? " cancel" : ""));
+    row.append(el("span", "nm", s.name), el("span", "yr", yen(annual(s)) + "/年"));
+    const del = el("button", "del", "×"); del.type = "button"; del.setAttribute("aria-label", s.name + "を削除");
+    del.onclick = () => { subs = subs.filter(x => x !== s); render(); };
+    const cn = el("label", "cn"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = s.cancel;
+    cb.onchange = () => { s.cancel = cb.checked; render(); };
+    cn.append(cb, document.createTextNode(`${s.cycle === "year" ? "年額" : "月額"} ${yen(s.amount)}　解約候補`));
+    row.append(cn, del);
+    list.append(row);
+  });
+
+  const text = subs.length ? `サブスク${subs.length}件で年間${fmtMan(sm.annual)}！10年で${fmtMan(sm.tenYears)} #バイブコーディング100日チャレンジ Day6「サブスク棚卸し＆年間総額チェッカー」`
+    : "Day6「サブスク棚卸し＆年間総額チェッカー」を作りました #バイブコーディング100日チャレンジ";
+  $("share").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(location.href);
+  save();
+}
+
+TEMPLATES.forEach(([n, a, c]) => { const b = el("button", null, n); b.type = "button";
+  b.onclick = () => { $("name").value = n; $("amount").value = a; cycle = c; renderCycle(); $("amount").focus(); }; $("presets").append(b); });
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("name").value.trim(), amount = Math.floor(Number($("amount").value));
+  if (!name) { $("err").textContent = "サービス名を入力してください"; return; }
+  if (!(amount > 0)) { $("err").textContent = "金額は1円以上の数字で入力してください"; return; }
+  $("err").textContent = "";
+  subs.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, amount, cycle, cancel:false });
+  $("name").value = ""; $("amount").value = "";
+  render();
+});
+
+load(); renderCycle(); render();
+</script>
+</body>
+</html>
